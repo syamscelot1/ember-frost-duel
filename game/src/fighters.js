@@ -1,7 +1,7 @@
-// fighters.js — builds both fighters from Three.js primitives and drives
-// their procedural animation (idle bob, walk cycle, attack lunges, block
-// pose, hit recoil, KO fall). No model files: every body part is a box,
-// sphere or cylinder, posed each frame from the fighter's combat state.
+// fighters.js — builds the fighters from Three.js primitives and drives
+// their procedural animation (idle, walk, attacks, block, hit, KO, win).
+// No model files: every body part is a box, sphere or cylinder, posed
+// each frame from the fighter's combat state.
 (function () {
   'use strict';
   window.EF = window.EF || {};
@@ -142,9 +142,79 @@
     return g;
   }
 
+  // Gale Talon: light and fast, green storm-rider with a swept wind
+  // crest, talon gloves and a fluttering scarf. Same limb layout as the
+  // other fighters so the shared animation poses fit unchanged.
+  function buildGale(def) {
+    var g = new THREE.Group();
+    var skin = mat(def.skin, { roughness: 0.55 });
+    var cloth = mat(def.cloth, { roughness: 0.8 });
+    var glow = mat(def.primary, { emissive: def.glow, emissiveIntensity: 1.6, roughness: 0.35 });
+    var pale = mat(0xd8ffd8, { emissive: 0x4dff88, emissiveIntensity: 0.7, roughness: 0.3, transparent: true, opacity: 0.9 });
+
+    var torso = part(new THREE.CylinderGeometry(0.3, 0.4, 0.9, 12), cloth, 0, 1.35, 0);
+    var sash = part(new THREE.TorusGeometry(0.38, 0.05, 8, 16), glow, 0, 1.02, 0);
+    sash.rotation.x = Math.PI / 2;
+    var head = part(new THREE.SphereGeometry(0.28, 20, 16), skin, 0, 2.08, 0);
+    head.scale.set(0.95, 1.08, 0.95);
+    // Wind crest: three swept-back blades fanning from the crown.
+    var crest = new THREE.Group();
+    for (var i = 0; i < 3; i++) {
+      var blade = part(new THREE.ConeGeometry(0.07, 0.42 - i * 0.06, 6), i === 1 ? pale : glow, -0.14 + i * 0.14, 2.36, -0.05);
+      blade.rotation.z = (-1 + i) * 0.35;
+      blade.rotation.x = -0.35;
+      crest.add(blade);
+    }
+    var eyeL = part(new THREE.SphereGeometry(0.04, 8, 8), mat(0xffffff, { emissive: 0x4dff88, emissiveIntensity: 1.6 }), -0.1, 2.1, 0.25);
+    var eyeR = part(new THREE.SphereGeometry(0.04, 8, 8), mat(0xffffff, { emissive: 0x4dff88, emissiveIntensity: 1.6 }), 0.1, 2.1, 0.25);
+    // Scarf: a translucent strip down the back that flutters like Frost's veil.
+    var scarf = part(new THREE.PlaneGeometry(0.55, 1.4, 1, 6), mat(0x9dffb8, { transparent: true, opacity: 0.55, roughness: 0.3, emissive: 0x1a8a44, emissiveIntensity: 0.5 }), 0, 1.5, -0.24);
+    scarf.castShadow = false;
+    function arm(side) {
+      var a = new THREE.Group();
+      a.position.set(0.38 * side, 1.7, 0);
+      var sleeve = part(new THREE.CylinderGeometry(0.1, 0.12, 0.5, 10), cloth, 0, -0.24, 0);
+      var elbow = new THREE.Group();
+      elbow.position.set(0, -0.5, 0);
+      var fore = part(new THREE.CylinderGeometry(0.07, 0.08, 0.46, 10), skin, 0, -0.2, 0);
+      // Talon glove: a glowing fist with three small claw cones.
+      var glove = new THREE.Group();
+      glove.position.set(0, -0.48, 0);
+      var fist = part(new THREE.SphereGeometry(0.12, 10, 8), glow, 0, 0, 0);
+      glove.add(fist);
+      for (var c = 0; c < 3; c++) {
+        var claw = part(new THREE.ConeGeometry(0.03, 0.16, 5), pale, -0.08 + c * 0.08, 0.12, 0.04);
+        claw.rotation.x = -0.5;
+        glove.add(claw);
+      }
+      elbow.add(fore); elbow.add(glove);
+      a.add(sleeve); a.add(elbow);
+      a.userData.elbow = elbow; a.userData.fist = fist;
+      return a;
+    }
+    function leg(side) {
+      var l = new THREE.Group();
+      l.position.set(0.19 * side, 0.92, 0);
+      var thigh = part(new THREE.CylinderGeometry(0.11, 0.09, 0.55, 10), cloth, 0, -0.26, 0);
+      var knee = new THREE.Group();
+      knee.position.set(0, -0.54, 0);
+      var shin = part(new THREE.CylinderGeometry(0.08, 0.07, 0.5, 10), mat(0xcfe8d8, { roughness: 0.6 }), 0, -0.22, 0);
+      var boot = part(new THREE.BoxGeometry(0.16, 0.1, 0.32), glow, 0, -0.46, 0.05);
+      knee.add(shin); knee.add(boot);
+      l.add(thigh); l.add(knee);
+      l.userData.knee = knee;
+      return l;
+    }
+    var armL = arm(-1), armR = arm(1);
+    var legL = leg(-1), legR = leg(1);
+    g.add(torso, sash, head, crest, eyeL, eyeR, scarf, armL, armR, legL, legR);
+    g.userData = { torso: torso, head: head, crest: crest, armL: armL, armR: armR, legL: legL, legR: legR, fistR: armR.userData.fist, fistL: armL.userData.fist, veil: scarf };
+    return g;
+  }
+
   // Create one fighter's full state: mesh, combat fields and animation clock.
   function createFighter(def, facing, startX) {
-    var mesh = def.id === 'ember' ? buildEmber(def) : buildFrost(def);
+    var mesh = def.id === 'ember' ? buildEmber(def) : def.id === 'gale' ? buildGale(def) : buildFrost(def);
     // YXZ order: Y turns the fighter to face the foe (profile view from
     // the camera), X tips the body for the KO fall, Z stays for lean.
     mesh.rotation.order = 'YXZ';
@@ -236,9 +306,14 @@
         u.fistL.scale.set(pulse, pulse, pulse);
       }
     } else if (f.state === 'ko') {
-      // Lying flat on the arena, face up, head toward the foe who beat them.
-      f.mesh.rotation.x = Math.PI / 2 * 0.96;
-      f.mesh.position.y = 0.28;
+      // K.O. fall: a ragdoll-FAKE ease-over (effects/ragdoll.js pose
+      // fall — no joint physics, just the visual). The fighter rig's
+      // origin is at the feet, so the mesh is lifted to 0.88 first: the
+      // helper's -0.6 drop then ends flat at 0.28.
+      var fallT = Math.min(1, t / 25);
+      f.mesh.position.y = 0.88;
+      if (window.NeonViceEffects && window.NeonViceEffects.ragdollFall) window.NeonViceEffects.ragdollFall(f.mesh, fallT);
+      else { f.mesh.rotation.x = Math.PI / 2 * 0.96; f.mesh.position.y = 0.28; }
       u.armL.rotation.z = 1.2; u.armR.rotation.z = -1.2;
       u.legL.rotation.x = 0.15; u.legR.rotation.x = -0.1;
     } else if (f.state === 'win') {

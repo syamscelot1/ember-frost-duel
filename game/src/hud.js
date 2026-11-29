@@ -16,7 +16,9 @@
       timer: el('timer'), banner: el('banner'), bannerSub: el('banner-sub'),
       menu: el('menu'), matchEnd: el('match-end'), matchWinner: el('match-winner'),
       matchScore: el('match-score'), hint: el('hint'), flash: el('flash'),
-      p1SpecialReady: el('p1-special'), p2SpecialReady: el('p2-special')
+      p1SpecialReady: el('p1-special'), p2SpecialReady: el('p2-special'),
+      comboP1: el('combo-p1'), comboP2: el('combo-p2'),
+      frameData: el('frame-data'), recordsLine: el('records-line')
     };
   }
 
@@ -46,6 +48,28 @@
     h.timer.textContent = Math.max(0, Math.ceil(timerSeconds));
     h.timer.classList.toggle('low', timerSeconds <= 10);
     h.hint.style.display = phase === 'fight' ? 'block' : 'none';
+    // Combo counter: shows once a chain reaches 2 hits.
+    if (window.EF.combo) {
+      var c1 = window.EF.combo.count(f1), c2 = window.EF.combo.count(f2);
+      if (h.comboP1) {
+        h.comboP1.textContent = c1 >= 2 ? c1 + ' HITS!' : '';
+        h.comboP1.classList.toggle('show', c1 >= 2);
+      }
+      if (h.comboP2) {
+        h.comboP2.textContent = c2 >= 2 ? c2 + ' HITS!' : '';
+        h.comboP2.classList.toggle('show', c2 >= 2);
+      }
+    }
+  }
+
+  // Training mode: live frame data for the last move + input history.
+  function showFrameData(h, text) {
+    if (h.frameData) { h.frameData.textContent = text || ''; h.frameData.style.display = text ? 'block' : 'none'; }
+  }
+
+  // Records line on the select screen (records.js summary).
+  function showRecords(h, text) {
+    if (h.recordsLine) h.recordsLine.textContent = text || '';
   }
 
   function showBanner(h, text, sub, color) {
@@ -81,6 +105,7 @@
   window.EF.hud = {
     buildHud: buildHud, updateHud: updateHud,
     showBanner: showBanner, hideBanner: hideBanner,
-    showMenu: showMenu, showMatchEnd: showMatchEnd, flashScreen: flashScreen
+    showMenu: showMenu, showMatchEnd: showMatchEnd, flashScreen: flashScreen,
+    showFrameData: showFrameData, showRecords: showRecords
   };
 })();

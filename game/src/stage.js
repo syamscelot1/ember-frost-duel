@@ -1,13 +1,14 @@
-// stage.js — the floating stone arena at dusk: platform, braziers, floating
-// rocks, a gradient sky dome, drifting ember and frost-mist particles, and
-// the dramatic warm-key / cold-rim lighting. Built once, flickered per frame.
+// stage.js — the floating stone arena: platform, braziers, floating
+// rocks, gradient sky dome, ember and frost-mist particles, warm-key /
+// cold-rim lighting. Built once per stage id ('dusk', 'storm').
 (function () {
   'use strict';
   window.EF = window.EF || {};
   var CFG = window.EF.config;
 
-  function buildStage(scene) {
-    var S = CFG.stage;
+  function buildStage(scene, stageId) {
+    var S = (CFG.stages && CFG.stages[stageId]) || CFG.stage;
+    var id = (CFG.stages && CFG.stages[stageId]) ? stageId : 'dusk';
     var group = new THREE.Group();
     scene.add(group);
 
@@ -26,7 +27,9 @@
     group.add(sky);
 
     // The arena: a thick stone disc with a raised rim and tile seams.
-    var stone = new THREE.MeshStandardMaterial({ color: 0x3a2c38, roughness: 0.95 });
+    // Storm Ridge stone is darker and glossier (wet floor, weather.js
+    // lowers the roughness further while it rains).
+    var stone = new THREE.MeshStandardMaterial({ color: S.platformColor || 0x3a2c38, roughness: id === 'storm' ? 0.55 : 0.95 });
     var stoneDark = new THREE.MeshStandardMaterial({ color: 0x3a2f3a, roughness: 1 });
     var platform = new THREE.Mesh(new THREE.CylinderGeometry(6.4, 5.4, 1.1, 28), stone);
     platform.position.y = -0.55;
@@ -112,6 +115,8 @@
     mist.material.opacity = 0.35;
 
     // Lights: warm key (the low sun), cold rim from behind, soft ambient.
+    // Added to the group (not the scene) so rebuilding the stage for a
+    // different arena never leaves duplicate lights behind.
     var sun = new THREE.DirectionalLight(S.sunColor, S.sunIntensity);
     sun.position.set(6, 9, 7);
     sun.castShadow = true;
@@ -120,15 +125,16 @@
     sun.shadow.camera.top = 9; sun.shadow.camera.bottom = -9;
     sun.shadow.camera.far = 30;
     sun.shadow.bias = -0.002;
-    scene.add(sun);
+    group.add(sun);
     var rimLight = new THREE.DirectionalLight(S.rimColor, S.rimIntensity);
     rimLight.position.set(-7, 5, -8);
-    scene.add(rimLight);
-    scene.add(new THREE.AmbientLight(S.ambientColor, S.ambientIntensity));
+    group.add(rimLight);
+    group.add(new THREE.AmbientLight(S.ambientColor, S.ambientIntensity));
     scene.fog = new THREE.Fog(S.fogColor, 18, 55);
 
     var stage = {
-      group: group, braziers: braziers, rocks: rocks, embers: embers, mist: mist,
+      id: id, group: group, braziers: braziers, rocks: rocks, embers: embers, mist: mist,
+      platform: platform, platformMat: stone, sun: sun,
       // Per-frame life: brazier flames flicker, rocks drift, particles rise.
       update: function (time, dt) {
         braziers.forEach(function (b) {

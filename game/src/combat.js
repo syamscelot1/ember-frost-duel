@@ -1,15 +1,20 @@
 // combat.js — the fight itself: movement, jumps, blocks, hits, projectiles,
-// hitstop, rounds and the match. Pure rules over the fighter objects from
-// fighters.js; it never touches the renderer or the DOM directly — it calls
-// back through the `hooks` the main loop supplies (sparks, shake, sounds).
+// hitstop, rounds and the match. Pure rules over the fighter objects; it
+// never touches the renderer or the DOM — it calls back through `hooks`.
 (function () {
   'use strict';
   window.EF = window.EF || {};
   var CFG = window.EF.config;
   var FRAME = 1 / 60;
 
+  // A fighter's own move table wins; otherwise the shared table in
+  // config.moves (Ember's numbers) applies.
+  function getMove(f, move) {
+    return (f.def.moves && f.def.moves[move]) || CFG.moves[move];
+  }
+
   function startAttack(f, move) {
-    var m = CFG.moves[move];
+    var m = getMove(f, move);
     f.state = 'attack';
     f.move = move;
     f.stateFrame = 0;
@@ -18,17 +23,25 @@
     f.attackingLimb = move === 'heavy' ? 'armL' : 'armR';
     if (move === 'special') {
       f.meter -= CFG.specialMeterCost;
-      f.cooldown = CFG.moves.special.cooldownFrames;
+      f.cooldown = m.cooldownFrames || CFG.moves.special.cooldownFrames;
     }
   }
 
   // One attack lands (or is blocked): damage, stun, meter, sparks, sound.
   function resolveHit(att, def, move, hooks) {
-    var m = CFG.moves[move];
+    var m = getMove(att, move);
     var dist = Math.abs(att.x - def.x);
     if (move !== 'special' && dist > m.reach + 0.55) return false;
     var blocking = def.state === 'block' && def.blockstun <= 0;
-    var dmg = Math.round(m.damage * att.def.damageMul);
+    var wasAttacking = def.state === 'attack'; // read before the state below is overwritten
+    // Combo: consecutive hits scale damage down (combo.js), and a heavy
+    // that counters the foe's attack launches them for a juggle.
+    var scale = 1;
+    if (window.EF.combo) {
+      window.EF.combo.registerHit(att, def);
+      scale = window.EF.combo.damageScale(att);
+    }
+    var dmg = Math.max(1, Math.round(m.damage * att.def.damageMul * scale));
     if (blocking) {
       def.health = Math.max(1, def.health - m.chip);
       def.blockstun = m.blockstun;
@@ -44,6 +57,11 @@
       def.x += (def.x < att.x ? -1 : 1) * m.pushback;
       def.meter = Math.min(CFG.maxMeter, def.meter + CFG.meterOnBeingHit);
       att.meter = Math.min(CFG.maxMeter, att.meter + CFG.meterOnHit);
+      if (window.EF.combo && window.EF.combo.tryLaunch(att, def, move, wasAttacking)) {
+        def.vy = CFG.combo.launchVy;
+        def.y = Math.max(def.y, 0.05);
+        if (hooks.onLaunch) hooks.onLaunch(att, def);
+      }
       hooks.onHit(att, def, move, dmg);
     }
     return true;
@@ -55,6 +73,12 @@
     if (f.state === 'ko' || f.state === 'win') { f.stateFrame += 1; return; }
     if (f.hitstun > 0) {
       f.hitstun -= 1;
+      // Launched / juggled: gravity still applies while stunned in the air.
+      if (f.y > 0 || f.vy !== 0) {
+        f.vy += CFG.gravity * FRAME;
+        f.y += f.vy * FRAME;
+        if (f.y <= 0) { f.y = 0; f.vy = 0; }
+      }
       if (f.hitstun <= 0 && f.state === 'hit') { f.state = 'idle'; f.stateFrame = 0; }
       f.stateFrame += 1;
       return;
@@ -67,7 +91,7 @@
     }
     if (f.state === 'attack') {
       f.stateFrame += 1;
-      var m = CFG.moves[f.move];
+      var m = getMove(f, f.move);
       var inActive = f.stateFrame > m.startup && f.stateFrame <= m.startup + m.active;
       if (inActive && !f.hasHit && f.move !== 'special') {
         if (resolveHit(f, foe, f.move, hooks)) f.hasHit = true;
@@ -111,7 +135,7 @@
       f.state = 'walk';
       f.stateFrame += 1;
       f.walkPhase += dt() * 9;
-      f.x += dir * CFG.walkSpeed * f.def.walkSpeedMul * FRAME;
+      f.x += dir * CFG.walkSpeed * f.def.walkSpeedMul * (f.aiSpeedMul || 1) * FRAME;
     } else {
       f.state = 'idle';
       f.stateFrame += 1;
@@ -140,14 +164,19 @@
       hit: function (target, hooks) {
         if (!this.alive) return;
         this.alive = false;
-        var m = CFG.moves.special;
+        var m = getMove(this.owner, 'special');
         var blocking = target.state === 'block';
         if (blocking) {
           target.health = Math.max(1, target.health - m.chip);
           target.blockstun = m.blockstun;
           hooks.onBlock(this.owner, target, 'special');
         } else {
-          var dmg = Math.round(m.damage * this.owner.def.damageMul);
+          var scale = 1;
+          if (window.EF.combo) {
+            window.EF.combo.registerHit(this.owner, target);
+            scale = window.EF.combo.damageScale(this.owner);
+          }
+          var dmg = Math.max(1, Math.round(m.damage * this.owner.def.damageMul * scale));
           target.health = Math.max(0, target.health - dmg);
           target.state = 'hit';
           target.stateFrame = 0;
@@ -178,6 +207,7 @@
     createProjectile: createProjectile,
     stepProjectile: stepProjectile,
     timeoutWinner: timeoutWinner,
-    resolveHit: resolveHit
+    resolveHit: resolveHit,
+    getMove: getMove
   };
 })();

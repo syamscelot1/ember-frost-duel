@@ -35,6 +35,11 @@
   .meter .fill.ready { background: linear-gradient(90deg, #ffd23d, #ff8a2a); }
   .special-tag { display: none; color: #ffe27a; font-size: 13px; font-weight: 800; letter-spacing: 1px; text-shadow: 0 0 8px #ff8a2a, 0 1px 3px #000; }
   .special-tag.on { display: inline; animation: pulse .45s infinite alternate; }
+  /* ---- combo counters ---- */
+  .combo { position: absolute; top: 150px; font-size: 34px; font-weight: 900; color: #ffd23d; letter-spacing: 1px; text-shadow: 0 0 16px rgba(255,140,40,.9), 0 2px 4px #000; opacity: 0; transform: scale(.8); transition: opacity .12s, transform .12s; }
+  .combo.show { opacity: 1; transform: scale(1); }
+  #combo-p1 { left: 26px; }
+  #combo-p2 { right: 26px; color: #8fe8ff; text-shadow: 0 0 16px rgba(60,180,255,.9), 0 2px 4px #000; }
   /* ---- centre banner ---- */
   #banner-wrap { position: absolute; top: 16%; left: 0; right: 0; text-align: center; opacity: 0; transform: scale(.85); transition: opacity .18s, transform .18s; }
   #banner-wrap.show { opacity: 1; transform: scale(1); }
@@ -42,18 +47,19 @@
   #banner-sub { font-size: 22px; font-weight: 700; color: #fff; text-shadow: 0 2px 6px #000; margin-top: 2px; }
   #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 6; }
   #hint { position: absolute; bottom: 12px; left: 0; right: 0; text-align: center; color: rgba(255,255,255,.85); font-size: 14px; font-weight: 600; text-shadow: 0 1px 4px #000; }
-  /* ---- overlays: menu + match end ---- */
+  #frame-data { position: absolute; bottom: 38px; left: 0; right: 0; text-align: center; color: #ffe27a; font-size: 15px; font-weight: 700; text-shadow: 0 1px 4px #000; display: none; }
+  /* ---- overlays: menu (select) + match end + VS ---- */
   .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 10; pointer-events: auto; background: radial-gradient(ellipse at center, rgba(26,16,51,.25) 0%, rgba(10,6,24,.78) 100%); text-align: center; }
-  .title-ember { font-size: 64px; font-weight: 900; letter-spacing: 2px; color: #ff8a2a; text-shadow: 0 0 30px rgba(255,110,20,.8), 0 4px 0 #7a1e0e, 0 8px 28px #000; line-height: 1; }
-  .title-vs { font-size: 30px; font-weight: 900; color: #fff; margin: 6px 0; text-shadow: 0 2px 8px #000; }
-  .title-frost { font-size: 64px; font-weight: 900; letter-spacing: 2px; color: #7de8ff; text-shadow: 0 0 30px rgba(60,180,255,.8), 0 4px 0 #0e3a5a, 0 8px 28px #000; line-height: 1; }
-  .tagline { color: #ffe9c9; font-size: 19px; font-weight: 600; margin: 14px 0 4px; text-shadow: 0 2px 6px #000; }
-  .subtitle { color: #cfe9ff; font-size: 15px; margin-bottom: 18px; text-shadow: 0 1px 4px #000; }
-  .controls { display: flex; gap: 26px; margin: 10px 0 22px; }
-  .ctl { background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.35); border-radius: 10px; padding: 12px 16px; color: #fff; text-align: left; font-size: 14px; line-height: 1.7; min-width: 250px; }
-  .ctl b { color: #ffd23d; font-size: 15px; }
+  .title-ember { font-size: 38px; font-weight: 900; letter-spacing: 2px; color: #ff8a2a; text-shadow: 0 0 30px rgba(255,110,20,.8), 0 4px 0 #7a1e0e, 0 8px 28px #000; line-height: 1; }
+  .title-vs { font-size: 20px; font-weight: 900; color: #fff; margin: 2px 0; text-shadow: 0 2px 8px #000; }
+  .title-frost { font-size: 38px; font-weight: 900; letter-spacing: 2px; color: #7de8ff; text-shadow: 0 0 30px rgba(60,180,255,.8), 0 4px 0 #0e3a5a, 0 8px 28px #000; line-height: 1; }
+  .tagline { color: #ffe9c9; font-size: 15px; font-weight: 600; margin: 6px 0 2px; text-shadow: 0 2px 6px #000; }
+  .subtitle { color: #cfe9ff; font-size: 13px; margin-bottom: 6px; text-shadow: 0 1px 4px #000; }
+  .controls { display: flex; gap: 26px; margin: 6px 0 12px; }
+  .ctl { background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.35); border-radius: 10px; padding: 10px 14px; color: #fff; text-align: left; font-size: 13px; line-height: 1.7; min-width: 250px; }
+  .ctl b { color: #ffd23d; font-size: 14px; }
   .ctl .key { display: inline-block; background: #fff; color: #111; border-radius: 4px; padding: 0 7px; font-weight: 800; margin-right: 2px; box-shadow: 0 2px 0 #999; }
-  .big-btn { pointer-events: auto; cursor: pointer; background: linear-gradient(180deg, #ff9a2a, #e55300); color: #fff; border: 3px solid #ffd23d; border-radius: 12px; font-size: 26px; font-weight: 900; letter-spacing: 2px; padding: 14px 46px; box-shadow: 0 6px 24px rgba(255,110,20,.55); }
+  .big-btn { pointer-events: auto; cursor: pointer; background: linear-gradient(180deg, #ff9a2a, #e55300); color: #fff; border: 3px solid #ffd23d; border-radius: 12px; font-size: 22px; font-weight: 900; letter-spacing: 2px; padding: 10px 38px; box-shadow: 0 6px 24px rgba(255,110,20,.55); }
   .big-btn:hover { filter: brightness(1.15); }
   .big-btn.blue { background: linear-gradient(180deg, #4fc3f7, #1565c0); border-color: #9adfff; box-shadow: 0 6px 24px rgba(60,180,255,.5); }
   .ghost-btn { pointer-events: auto; cursor: pointer; background: transparent; color: #fff; border: 2px solid rgba(255,255,255,.6); border-radius: 10px; font-size: 16px; font-weight: 700; padding: 9px 22px; margin-top: 12px; }
@@ -63,6 +69,31 @@
   #mute-btn { position: fixed; bottom: 12px; right: 22px; z-index: 11; pointer-events: auto; cursor: pointer; background: rgba(0,0,0,.5); color: #fff; border: 1px solid rgba(255,255,255,.5); border-radius: 8px; font-size: 13px; padding: 6px 10px; }
   #load-error { display: none; position: fixed; inset: 0; z-index: 20; background: #200; color: #fff; padding: 40px; font-size: 18px; }
   #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* ---- select screen rows ---- */
+  .sel-label { color: #ffd23d; font-size: 12px; font-weight: 800; letter-spacing: 2px; margin: 6px 0 3px; text-shadow: 0 1px 4px #000; }
+  .sel-row { display: flex; gap: 10px; justify-content: center; }
+  .sel-btn { pointer-events: auto; cursor: pointer; background: rgba(0,0,0,.55); color: #fff; border: 2px solid rgba(255,255,255,.35); border-radius: 9px; font-size: 13px; font-weight: 800; letter-spacing: 1px; padding: 6px 14px; }
+  .sel-btn:hover { background: rgba(255,255,255,.15); }
+  .sel-btn.selected { border-color: #ffd23d; background: rgba(255,150,40,.25); box-shadow: 0 0 14px rgba(255,180,40,.5); }
+  .fighter-card { pointer-events: auto; cursor: pointer; background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.35); border-radius: 10px; padding: 6px 12px; width: 168px; color: #fff; }
+  .fighter-card:hover { background: rgba(255,255,255,.12); }
+  .fighter-card.selected { border-color: #ffd23d; background: rgba(255,150,40,.22); box-shadow: 0 0 16px rgba(255,180,40,.55); }
+  .fighter-card .fc-emoji { font-size: 22px; }
+  .fighter-card .fc-name { font-size: 15px; font-weight: 900; letter-spacing: 1px; margin-top: 1px; }
+  .fighter-card .fc-title { font-size: 11px; color: #cfe9ff; margin-top: 1px; }
+  .fighter-card .fc-stats { font-size: 11px; color: #ffe27a; margin-top: 2px; font-weight: 700; }
+  .stage-card { pointer-events: auto; cursor: pointer; background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.35); border-radius: 10px; padding: 6px 12px; width: 200px; color: #fff; }
+  .stage-card:hover { background: rgba(255,255,255,.12); }
+  .stage-card.selected { border-color: #7de8ff; background: rgba(60,180,255,.2); box-shadow: 0 0 16px rgba(60,180,255,.5); }
+  .stage-card .fc-name { font-size: 15px; font-weight: 900; letter-spacing: 1px; }
+  .stage-card .fc-title { font-size: 11px; color: #cfe9ff; margin-top: 1px; }
+  #records-line { color: #ffe9c9; font-size: 13px; font-weight: 600; margin-top: 6px; text-shadow: 0 1px 4px #000; }
+  /* ---- VS splash ---- */
+  #vs-screen { background: radial-gradient(ellipse at center, rgba(26,16,51,.35) 0%, rgba(10,6,24,.85) 100%); }
+  #vs-p1, #vs-p2 { font-size: 62px; font-weight: 900; letter-spacing: 2px; text-shadow: 0 0 30px rgba(255,255,255,.35), 0 4px 0 #000, 0 8px 28px #000; line-height: 1; }
+  #vs-mid { font-size: 34px; font-weight: 900; color: #ffd23d; margin: 10px 0; text-shadow: 0 2px 8px #000; }
+  #vs-stage { font-size: 22px; font-weight: 800; color: #fff; letter-spacing: 3px; margin-top: 12px; text-shadow: 0 2px 6px #000; }
+  #vs-sub { font-size: 15px; color: #cfe9ff; margin-top: 6px; text-shadow: 0 1px 4px #000; }
 </style>
 </head>
 <body>
@@ -84,7 +115,10 @@
       <div class="meter-row"><span class="special-tag" id="p2-special">SPECIAL READY! = L</span><div class="meter"><div class="fill" id="p2-meter"></div></div><span class="meter-label">METER</span></div>
     </div>
   </div>
+  <div class="combo" id="combo-p1"></div>
+  <div class="combo" id="combo-p2"></div>
   <div id="banner-wrap"><div id="banner"></div><div id="banner-sub"></div></div>
+  <div id="frame-data"></div>
   <div id="hint">P1 — A/D move · W jump · S block · F light · G heavy · H special &nbsp;&nbsp;|&nbsp;&nbsp; P2 — ←/→ move · ↑ jump · ↓ block · J light · K heavy · L special &nbsp;&nbsp;|&nbsp;&nbsp; R rematch</div>
 </div>
 
@@ -92,20 +126,48 @@
   <div class="title-ember">EMBER FIST</div>
   <div class="title-vs">— VS —</div>
   <div class="title-frost">FROST VEIL</div>
-  <div class="tagline">Fire answers fire. Cold cuts deeper.</div>
-  <div class="subtitle">A two-player 3D fighting duel on a floating stone arena at dusk · Best of 3 rounds · 60 seconds a round</div>
-  <div class="controls">
-    <div class="ctl"><b>🔥 PLAYER 1 — EMBER FIST</b><br>
-      <span class="key">A</span><span class="key">D</span> move &nbsp; <span class="key">W</span> jump<br>
-      <span class="key">S</span> block &nbsp; <span class="key">F</span> light jab<br>
-      <span class="key">G</span> heavy slam &nbsp; <span class="key">H</span> special: Inferno Bolt</div>
-    <div class="ctl"><b>❄️ PLAYER 2 — FROST VEIL</b><br>
-      <span class="key">←</span><span class="key">→</span> move &nbsp; <span class="key">↑</span> jump<br>
-      <span class="key">↓</span> block &nbsp; <span class="key">J</span> light jab<br>
-      <span class="key">K</span> heavy slam &nbsp; <span class="key">L</span> special: Frost Bolt</div>
+  <div class="tagline">Fire answers fire. Cold cuts deeper. The wind answers no one.</div>
+  <div class="sel-label">MODE</div>
+  <div class="sel-row">
+    <button class="sel-btn mode-btn selected" data-mode="1p">1P vs CPU</button>
+    <button class="sel-btn mode-btn" data-mode="2p">2P VERSUS</button>
+    <button class="sel-btn mode-btn" data-mode="arcade">ARCADE LADDER</button>
+    <button class="sel-btn mode-btn" data-mode="training">TRAINING</button>
   </div>
+  <div class="sel-row" id="difficulty-row" style="margin-top:6px">
+    <button class="sel-btn diff-btn" data-diff="rookie">ROOKIE</button>
+    <button class="sel-btn diff-btn selected" data-diff="fighter">FIGHTER</button>
+    <button class="sel-btn diff-btn" data-diff="master">MASTER</button>
+  </div>
+  <div class="sel-label">PLAYER 1 — CHOOSE FIGHTER <span style="color:#cfe9ff; letter-spacing:0">[keys 1 / 2 / 3]</span></div>
+  <div class="sel-row">
+    <div class="fighter-card selected" data-slot="p1" data-fighter="ember"><div class="fc-emoji">🔥</div><div class="fc-name">EMBER FIST</div><div class="fc-title">The Brawler of the Burning Gate</div><div class="fc-stats">POWER ★★★ · SPEED ★★</div></div>
+    <div class="fighter-card" data-slot="p1" data-fighter="frost"><div class="fc-emoji">❄️</div><div class="fc-name">FROST VEIL</div><div class="fc-title">The Duelist of the Frozen Veil</div><div class="fc-stats">POWER ★★ · SPEED ★★★</div></div>
+    <div class="fighter-card" data-slot="p1" data-fighter="gale"><div class="fc-emoji">🌪️</div><div class="fc-name">GALE TALON</div><div class="fc-title">The Storm-Rider of the High Ridge</div><div class="fc-stats">POWER ★★ · SPEED ★★★★</div></div>
+  </div>
+  <div class="sel-label" id="p2-label">CPU — CHOOSE OPPONENT <span style="color:#cfe9ff; letter-spacing:0">[keys Q / W / E]</span></div>
+  <div class="sel-row" id="p2-row">
+    <div class="fighter-card" data-slot="p2" data-fighter="ember"><div class="fc-emoji">🔥</div><div class="fc-name">EMBER FIST</div><div class="fc-title">The Brawler of the Burning Gate</div><div class="fc-stats">POWER ★★★ · SPEED ★★</div></div>
+    <div class="fighter-card selected" data-slot="p2" data-fighter="frost"><div class="fc-emoji">❄️</div><div class="fc-name">FROST VEIL</div><div class="fc-title">The Duelist of the Frozen Veil</div><div class="fc-stats">POWER ★★ · SPEED ★★★</div></div>
+    <div class="fighter-card" data-slot="p2" data-fighter="gale"><div class="fc-emoji">🌪️</div><div class="fc-name">GALE TALON</div><div class="fc-title">The Storm-Rider of the High Ridge</div><div class="fc-stats">POWER ★★ · SPEED ★★★★</div></div>
+  </div>
+  <div class="sel-label">STAGE <span style="color:#cfe9ff; letter-spacing:0">[keys Z / X]</span></div>
+  <div class="sel-row">
+    <div class="stage-card selected" data-stage="dusk"><div class="fc-name">🌇 DUSK ARENA</div><div class="fc-title">Floating stone arena at sunset · braziers &amp; embers</div></div>
+    <div class="stage-card" data-stage="storm"><div class="fc-name">⛈️ STORM RIDGE</div><div class="fc-title">Thunderstorm · heavy rain · lightning · wet floor</div></div>
+  </div>
+  <div style="height:8px"></div>
   <button class="big-btn" id="start-btn">▶ &nbsp;START FIGHT</button>
-  <div class="subtitle" style="margin-top:14px">Light is fast &amp; short · Heavy is slow, long &amp; hard · Special costs 50 meter · Block to take chip damage only</div>
+  <div id="records-line"></div>
+  <div class="subtitle" style="margin-top:6px">Light is fast &amp; short · Heavy is slow, long &amp; hard · Special costs 50 meter · Block to take chip damage only · Heavy counter launches for a juggle</div>
+</div>
+
+<div class="overlay" id="vs-screen" style="display:none">
+  <div id="vs-p1">EMBER FIST</div>
+  <div id="vs-mid">— VS —</div>
+  <div id="vs-p2">FROST VEIL</div>
+  <div id="vs-stage">— DUSK ARENA —</div>
+  <div id="vs-sub"></div>
 </div>
 
 <div class="overlay" id="match-end" style="display:none">
@@ -119,14 +181,29 @@
 <div id="load-error"></div>
 <p id="status" role="status" aria-live="polite"></p>
 <script src="./vendor/three.min.js"></script>
+<script src="./effects/post.js"></script>
+<script src="./effects/rain.js"></script>
+<script src="./effects/godrays.js"></script>
+<script src="./effects/wet.js"></script>
+<script src="./effects/shards.js"></script>
+<script src="./effects/ragdoll.js"></script>
 <script src="./src/config.js"></script>
 <script src="./src/audio.js"></script>
 <script src="./src/input.js"></script>
 <script src="./src/fighters.js"></script>
 <script src="./src/combat.js"></script>
+<script src="./src/combo.js"></script>
+<script src="./src/ai.js"></script>
 <script src="./src/stage.js"></script>
+<script src="./src/weather.js"></script>
+<script src="./src/postfx.js"></script>
 <script src="./src/effects.js"></script>
 <script src="./src/hud.js"></script>
+<script src="./src/select.js"></script>
+<script src="./src/arcade.js"></script>
+<script src="./src/training.js"></script>
+<script src="./src/records.js"></script>
+<script src="./src/destruction.js"></script>
 <script src="./src/shots.js"></script>
 <script src="./src/main.js"></script>
 </body>
