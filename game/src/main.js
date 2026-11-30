@@ -120,7 +120,7 @@
         if (move === 'special') audio.specialWhoosh();
         if (game.training && f === fighter1) {
           game.training.noteMove(f, move);
-          game.training.noteInput({ light: 'LP', heavy: 'HP', special: 'SP' }[move] || move);
+          game.training.noteInput({ light: 'LP', heavy: 'HP', special: 'SP', throw: 'TH', airLight: 'JL' }[move] || move);
         }
       },
       onJump: function () { audio.jump(); },
@@ -158,6 +158,9 @@
       fighter1.hitstun = 0; fighter2.hitstun = 0;
       fighter1.blockstun = 0; fighter2.blockstun = 0;
       fighter1.move = null; fighter2.move = null;
+      fighter1.airAttack = false; fighter2.airAttack = false; // v2.1 stretch
+      fighter1.bufferMove = null; fighter1.bufferFrames = 0; // v2.1
+      fighter2.bufferMove = null; fighter2.bufferFrames = 0; // v2.1
       fighter1.health = CFG.maxHealth; fighter2.health = CFG.maxHealth;
       fighter1.meter = Math.max(fighter1.meter, 25);
       fighter2.meter = Math.max(fighter2.meter, 25);
@@ -344,6 +347,17 @@
     var lastSim = performance.now();
     var simAcc = 0;
 
+    // A press is an edge: it must be seen by exactly ONE simulation
+    // frame. The input poll runs once per tick but a tick can step up to
+    // 8 frames reusing the same frame object — without this, one press
+    // would re-arm the input buffer on every frame of the tick and could
+    // fire a second, uncommanded attack after the first one ends.
+    // Held keys (move / block) are levels and pass through unchanged.
+    function noEdges(inp) {
+      if (!inp) return inp;
+      return { left: inp.left, right: inp.right, block: inp.block, jump: false, light: false, heavy: false, special: false, throw: false };
+    }
+
     function stepSimulation() {
       if (game.freeze) return;
       var now = performance.now();
@@ -369,8 +383,8 @@
             else p2inp = frame.p2;
             lastFrameP2 = p2inp;
           } else {
-            frame = { p1: lastFrameP1, p2: lastFrameP2 };
-            p2inp = lastFrameP2;
+            frame = { p1: noEdges(lastFrameP1), p2: noEdges(lastFrameP2) };
+            p2inp = noEdges(lastFrameP2);
           }
           if (window.EF.combo) window.EF.combo.tick(fighter1, fighter2);
           window.EF.combat.stepFighter(fighter1, fighter2, frame.p1, hooks, game.timeScale);

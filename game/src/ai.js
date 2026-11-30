@@ -15,10 +15,10 @@
   function createAi(me, foe, difficultyId) {
     var D = CFG.ai[difficultyId] || CFG.ai.fighter;
     me.aiSpeedMul = D.speedMul; // combat.js multiplies walk speed by this
-    var plan = { left: false, right: false, jump: false, block: false, light: false, heavy: false, special: false };
+    var plan = { left: false, right: false, jump: false, block: false, light: false, heavy: false, special: false, throw: false };
     var decideAt = 0;
     var held = { left: false, right: false, block: false };
-    var edge = { light: false, heavy: false, special: false, jump: false };
+    var edge = { light: false, heavy: false, special: false, jump: false, throw: false };
 
     function decide(frame) {
       var dist = Math.abs(me.x - foe.x);
@@ -30,7 +30,7 @@
       var heavyReach = myHeavy.reach + 0.55;
       var r = Math.random;
       held = { left: false, right: false, block: false };
-      edge = { light: false, heavy: false, special: false, jump: false };
+      edge = { light: false, heavy: false, special: false, jump: false, throw: false };
 
       // Foe is mid-attack and close: block (better difficulties block
       // more), or punish a whiffed heavy once it is recovering.
@@ -58,6 +58,9 @@
       // In range: poke. Light is the safe poke; heavy when the foe just
       // whiffed or is blocking a lot (heavy breaks guards slowly).
       if (dist <= reach) {
+        // Throw (v2.1 stretch): the foe is turtling at point-blank range
+        // and throws cannot be blocked — grab them out of the guard.
+        if (foe.state === 'block' && dist < 1.1 && r() < (D.throwChance || 0)) { edge.throw = true; return; }
         var roll = r();
         if (roll < D.aggression * 0.7) edge.light = true;
         else if (roll < D.aggression * 0.85 && dist <= heavyReach) edge.heavy = true;
@@ -66,14 +69,14 @@
         return;
       }
       if (dist <= heavyReach && r() < D.aggression * 0.5) { edge.heavy = true; return; }
-      // Too far: walk in (sometimes jump in on Master), or throw a
-      // special from mid-range when the meter is full.
+      // Too far: walk in (sometimes jump in — low priority, all levels),
+      // or throw a special from mid-range when the meter is full.
       if (me.meter >= CFG.specialMeterCost && dist > 3 && dist < 7 && r() < D.specialChance) {
         edge.special = true;
         return;
       }
       held[toward] = true;
-      if (difficultyId === 'master' && dist > 4 && r() < 0.12) edge.jump = true;
+      if (dist > 3.5 && r() < (D.jumpInChance || 0)) edge.jump = true;
     }
 
     return {
@@ -84,18 +87,21 @@
         // until the next decision.
         var out = {
           left: held.left, right: held.right, block: held.block,
-          jump: edge.jump, light: edge.light, heavy: edge.heavy, special: edge.special
+          jump: edge.jump, light: edge.light, heavy: edge.heavy, special: edge.special, throw: edge.throw
         };
-        edge = { light: false, heavy: false, special: false, jump: false };
+        edge = { light: false, heavy: false, special: false, jump: false, throw: false };
         if (frame >= decideAt) {
           decide(frame);
           decideAt = frame + D.reaction;
           // Re-read the fresh decision for this frame's edges.
           out.jump = edge.jump; out.light = edge.light;
-          out.heavy = edge.heavy; out.special = edge.special;
+          out.heavy = edge.heavy; out.special = edge.special; out.throw = edge.throw;
           out.left = held.left; out.right = held.right; out.block = held.block;
-          edge = { light: false, heavy: false, special: false, jump: false };
+          edge = { light: false, heavy: false, special: false, jump: false, throw: false };
         }
+        // Air attack (v2.1 stretch): while jumping in, press light in the
+        // air so the jump-in lands with the jumping light attack.
+        if (me.y > 0.3 && me.state === 'jump' && Math.random() < 0.6) out.light = true;
         return out;
       }
     };

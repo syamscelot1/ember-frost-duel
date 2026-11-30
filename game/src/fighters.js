@@ -223,7 +223,8 @@
       facing: facing, // 1 = faces right, -1 = faces left
       health: CFG.maxHealth, meter: 25,
       state: 'idle', stateFrame: 0, stateTotal: 0,
-      move: null, hasHit: false,
+      move: null, hasHit: false, airAttack: false, // v2.1 stretch
+      bufferMove: null, bufferFrames: 0, // v2.1 input buffer (combat.js)
       hitstun: 0, blockstun: 0, cooldown: 0,
       roundsWon: 0, wins: 0,
       animTime: Math.random() * 10, walkPhase: 0,
@@ -304,6 +305,19 @@
         var pulse = 1 + Math.sin(time * 18) * 0.15 * cast;
         u.fistR.scale.set(pulse, pulse, pulse);
         u.fistL.scale.set(pulse, pulse, pulse);
+      } else if (f.move === 'throw') {
+        // Two-handed grab: both arms reach forward, torso leans in.
+        var grab = prog < 0.4 ? prog / 0.4 : 1 - Math.max(0, (prog - 0.4) / 0.6) * 0.7;
+        u.armL.rotation.set(-Math.PI / 2 * grab, 0, 0.3);
+        u.armR.rotation.set(-Math.PI / 2 * grab, 0, -0.3);
+        u.torso.rotation.x = 0.18 * grab;
+      } else if (f.move === 'airLight') {
+        // Jumping strike: front arm snaps out, knees tucked.
+        var airExt = prog < 0.35 ? prog / 0.35 : 1 - Math.max(0, (prog - 0.35) / 0.65) * 0.8;
+        u.armR.rotation.set(-Math.PI / 2 * airExt, 0, -0.15);
+        u.torso.rotation.y = 0.3 * airExt;
+        u.legL.rotation.x = 0.5; u.legR.rotation.x = -0.3;
+        u.legL.userData.knee.rotation.x = 0.9; u.legR.userData.knee.rotation.x = 0.6;
       }
     } else if (f.state === 'ko') {
       // K.O. fall: a ragdoll-FAKE ease-over (effects/ragdoll.js pose

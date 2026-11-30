@@ -90,6 +90,19 @@ try {
     await page.eval(`(() => { const g = window.EF.game; g.fighter1.x = -0.6; g.fighter2.x = 0.6; g.fighter1.y = 0; g.fighter2.y = 0; })()`);
     await sleep(300);
   }
+  // Frame-data text is written by the render loop (animate), which lags
+  // badly under SwiftShader — a single read after a fixed sleep can
+  // still show the previous move. Poll until the text matches.
+  async function waitFd(re, timeoutMs = 4000) {
+    const t0 = Date.now();
+    let txt = '';
+    while (Date.now() - t0 < timeoutMs) {
+      txt = await page.eval(`document.getElementById('frame-data').textContent`);
+      if (re.test(txt)) return txt;
+      await sleep(100);
+    }
+    return txt;
+  }
 
   await startMatchViaUI('2p', 'gale', 'ember', 'storm', '');
   await check('2P storm: fight starts, Gale vs Ember, rain rising', async () => {
@@ -121,10 +134,19 @@ try {
     const last = out.res[out.res.length - 1];
     if (last.hp >= out.hp0) throw new Error(`no damage: ${out.hp0} -> ${last.hp}`);
     if (last.combo < 2) throw new Error('combo=' + last.combo + ' (expected >=2): ' + JSON.stringify(out.res));
-    // Read the HUD text in-page right after the chain: a CDP round-trip
-    // is slow enough for the 1.25 s combo window to expire first.
+    // Read the HUD text in-page, polling until it appears: the text is
+    // written by the render loop (animate), which lags under SwiftShader,
+    // and a single read after a fixed sleep can catch it before the
+    // first render since the last hit. Poll every 40 ms for up to 800 ms
+    // (the 1.25 s combo window still holds: the chain ended ~0.3 s
+    // after the last hit).
     const comboText = await page.eval(`(async () => {
-      await new Promise(r => setTimeout(r, 400));
+      const t0 = Date.now();
+      while (Date.now() - t0 < 800) {
+        const t = document.getElementById('combo-p1').textContent;
+        if (/HITS/.test(t)) return t;
+        await new Promise(r => setTimeout(r, 40));
+      }
       return document.getElementById('combo-p1').textContent;
     })()`);
     if (!/HITS/.test(comboText)) throw new Error('combo HUD empty: ' + comboText);
@@ -170,6 +192,210 @@ try {
     const air = await page.eval(`window.EF.game.fighter1.y > 0.5 || window.EF.game.fighter1.state === 'jump'`);
     if (!air) throw new Error('jump did not leave the ground');
     return `blocked f2hp ${before.f2hp}->${s.f2hp}, jump ok`;
+  });
+  await check('v2.1 input buffer: light pressed during heavy recovery fires after recovery', async () => {
+    const r = await page.eval(`(async () => {
+      const g = window.EF.game, inp = window.EF.input;
+      const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+      const waitFor = (fn, ms) => new Promise(res => {
+        const t0 = Date.now();
+        const iv = setInterval(() => { if (fn() || Date.now() - t0 > ms) { clearInterval(iv); res(fn()); } }, 20);
+      });
+      g.fighter1.x = -0.6; g.fighter2.x = 0.6; g.fighter1.y = 0; g.fighter2.y = 0;
+      g.fighter1.health = 100; g.fighter2.health = 100;
+      // Gale heavy: 36 frames total. Start it, wait until deep in
+      // recovery, then press light — the press must buffer and fire after.
+      inp.injectPress('KeyG');
+      await sleep(120);
+      inp.injectRelease('KeyG');
+      await waitFor(() => g.fighter1.state === 'attack' && g.fighter1.stateFrame >= 28, 3000);
+      const frameAtPress = g.fighter1.stateFrame;
+      inp.injectPress('KeyF');
+      await sleep(120);
+      inp.injectRelease('KeyF');
+      let fired = false;
+      const t0 = Date.now();
+      while (Date.now() - t0 < 2500) {
+        if (g.fighter1.state === 'attack' && g.fighter1.move === 'light') { fired = true; break; }
+        await sleep(40);
+      }
+      return { fired, frameAtPress };
+    })()`);
+    if (!r.fired) throw new Error('buffered light never fired: ' + JSON.stringify(r));
+    return `light fired after heavy recovery (pressed at stateFrame ${r.frameAtPress})`;
+  });
+  await check('v2.1 input buffer: special pressed during blockstun fires after blockstun, not while blocking', async () => {
+    const r = await page.eval(`(async () => {
+      const g = window.EF.game, inp = window.EF.input;
+      const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+      const waitFor = (fn, ms) => new Promise(res => {
+        const t0 = Date.now();
+        const iv = setInterval(() => { if (fn() || Date.now() - t0 > ms) { clearInterval(iv); res(fn()); } }, 10);
+      });
+      g.fighter1.x = -0.6; g.fighter2.x = 0.6; g.fighter1.y = 0; g.fighter2.y = 0;
+      g.fighter1.health = 100; g.fighter2.health = 100;
+      g.fighter2.meter = 100; g.fighter2.cooldown = 0;
+      // P2 holds block; P1 light lands on the block (chip + blockstun).
+      inp.injectPress('ArrowDown');
+      await sleep(150);
+      inp.injectPress('KeyF');
+      await sleep(120);
+      inp.injectRelease('KeyF');
+      const blocked = await waitFor(() => g.fighter2.blockstun > 0, 3000);
+      if (!blocked) throw new Error('no blockstun seen');
+      // Press special DURING blockstun, then release block at once.
+      inp.injectPress('KeyL');
+      await sleep(120);
+      inp.injectRelease('KeyL');
+      inp.injectRelease('ArrowDown');
+      let attackedWhileStunned = false;
+      while (g.fighter2.blockstun > 0) {
+        if (g.fighter2.state === 'attack') { attackedWhileStunned = true; break; }
+        await sleep(10);
+      }
+      let fired = false;
+      const t0 = Date.now();
+      while (Date.now() - t0 < 2500) {
+        if (g.fighter2.state === 'attack' && g.fighter2.move === 'special') { fired = true; break; }
+        if (g.projectiles.some(p => p.logic.alive && p.owner === g.fighter2)) { fired = true; break; }
+        await sleep(40);
+      }
+      return { attackedWhileStunned, fired, meter: Math.round(g.fighter2.meter) };
+    })()`);
+    if (r.attackedWhileStunned) throw new Error('special fired during blockstun');
+    if (!r.fired) throw new Error('buffered special never fired after blockstun: ' + JSON.stringify(r));
+    return `special fired after blockstun, meter=${r.meter}`;
+  });
+  await check('v2.1 input buffer: getting hit clears the buffer', async () => {
+    const r = await page.eval(`(async () => {
+      const g = window.EF.game, inp = window.EF.input;
+      const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+      const waitFor = (fn, ms) => new Promise(res => {
+        const t0 = Date.now();
+        const iv = setInterval(() => { if (fn() || Date.now() - t0 > ms) { clearInterval(iv); res(fn()); } }, 20);
+      });
+      g.fighter1.x = -0.6; g.fighter2.x = 0.6; g.fighter1.y = 0; g.fighter2.y = 0;
+      g.fighter1.health = 100; g.fighter2.health = 100;
+      // P1 (Gale) heavy, then buffer a light late in recovery...
+      inp.injectPress('KeyG');
+      await sleep(120);
+      inp.injectRelease('KeyG');
+      await waitFor(() => g.fighter1.state === 'attack' && g.fighter1.stateFrame >= 20, 3000);
+      // Buffer the light, then hit P1 at once: the 10-frame buffer is
+      // stored on the next sim tick, and the P2 light (startup 5f) lands
+      // ~5 frames later — still inside the buffer window. Poll tightly
+      // for the buffer (a fixed wall-time read is racy: under SwiftShader
+      // catch-up the sim can run >10 frames in 50 ms of wall time).
+      inp.injectPress('KeyF');
+      inp.injectPress('KeyK');
+      let buffered = null;
+      const tB = Date.now();
+      while (Date.now() - tB < 500) {
+        if (g.fighter1.bufferMove) { buffered = g.fighter1.bufferMove; break; }
+        await sleep(5);
+      }
+      await sleep(120);
+      inp.injectRelease('KeyF');
+      inp.injectRelease('KeyK');
+      await waitFor(() => g.fighter1.hitstun > 0, 3000);
+      const clearedAtHit = g.fighter1.bufferMove;
+      // After hitstun ends, P1 must NEVER start an attack (buffer is gone).
+      await waitFor(() => g.fighter1.hitstun <= 0 && g.fighter1.state === 'idle', 3000);
+      let attacked = false;
+      const t0 = Date.now();
+      while (Date.now() - t0 < 800) {
+        if (g.fighter1.state === 'attack') { attacked = true; break; }
+        await sleep(30);
+      }
+      return { buffered, clearedAtHit, attacked };
+    })()`);
+    if (r.buffered !== 'light') throw new Error('light was never buffered: ' + JSON.stringify(r));
+    if (r.clearedAtHit !== null) throw new Error('buffer survived the hit: ' + JSON.stringify(r));
+    if (r.attacked) throw new Error('P1 attacked after the hit — buffer was not cleared');
+    return 'buffer stored, cleared by the hit, no attack after recovery';
+  });
+  await check('v2.1 throw: unblockable at close range, real damage (not chip)', async () => {
+    const r = await page.eval(`(async () => {
+      const g = window.EF.game, inp = window.EF.input;
+      const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+      g.fighter1.x = -0.5; g.fighter2.x = 0.5; g.fighter1.y = 0; g.fighter2.y = 0;
+      g.fighter1.health = 100; g.fighter2.health = 100;
+      // P2 holds block at point-blank range; P1 throws (KeyB).
+      inp.injectPress('ArrowDown');
+      await sleep(150);
+      const hp0 = g.fighter2.health;
+      inp.injectPress('KeyB');
+      await sleep(120);
+      inp.injectRelease('KeyB');
+      let hit = false, popped = false;
+      const t0 = Date.now();
+      while (Date.now() - t0 < 2000) {
+        if (g.fighter2.state === 'hit') { hit = true; if (g.fighter2.y > 0) popped = true; }
+        if (hit && g.fighter2.health < hp0) break;
+        await sleep(40);
+      }
+      const hpAfter = g.fighter2.health;
+      inp.injectRelease('ArrowDown');
+      return { hp0, hpAfter, hit, popped };
+    })()`);
+    if (!r.hit) throw new Error('throw did not hit the blocking foe: ' + JSON.stringify(r));
+    if (r.hp0 - r.hpAfter < 5) throw new Error('throw dealt only chip damage: ' + JSON.stringify(r));
+    return `throw through block: hp ${r.hp0}->${r.hpAfter}${r.popped ? ', knockdown pop seen' : ''}`;
+  });
+  await check('v2.1 throw: whiffs out of range, no damage', async () => {
+    const r = await page.eval(`(async () => {
+      const g = window.EF.game, inp = window.EF.input;
+      const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+      g.fighter1.x = -1.5; g.fighter2.x = 1.5; g.fighter1.y = 0; g.fighter2.y = 0;
+      g.fighter1.health = 100; g.fighter2.health = 100;
+      const hp0 = g.fighter2.health;
+      inp.injectPress('KeyB');
+      await sleep(120);
+      inp.injectRelease('KeyB');
+      let sawThrow = false;
+      const t0 = Date.now();
+      while (Date.now() - t0 < 1500) {
+        if (g.fighter1.state === 'attack' && g.fighter1.move === 'throw') { sawThrow = true; break; }
+        await sleep(30);
+      }
+      await sleep(800);
+      return { sawThrow, hp0, hpAfter: g.fighter2.health };
+    })()`);
+    if (!r.sawThrow) throw new Error('throw animation never played');
+    if (r.hpAfter !== r.hp0) throw new Error('whiffed throw dealt damage: ' + JSON.stringify(r));
+    return 'throw whiffed at 3.0 range, no damage';
+  });
+  await check('v2.1 air attack: light in the air starts the jumping light, lands safely', async () => {
+    const r = await page.eval(`(async () => {
+      const g = window.EF.game, inp = window.EF.input;
+      const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+      const waitFor = (fn, ms) => new Promise(res => {
+        const t0 = Date.now();
+        const iv = setInterval(() => { if (fn() || Date.now() - t0 > ms) { clearInterval(iv); res(fn()); } }, 20);
+      });
+      g.fighter1.x = -0.6; g.fighter2.x = 0.6; g.fighter1.y = 0; g.fighter2.y = 0;
+      g.fighter1.health = 100; g.fighter2.health = 100;
+      const hp0 = g.fighter2.health;
+      inp.injectPress('KeyW');
+      await sleep(120);
+      inp.injectRelease('KeyW');
+      await waitFor(() => g.fighter1.y > 0.5, 3000);
+      inp.injectPress('KeyF');
+      await sleep(120);
+      inp.injectRelease('KeyF');
+      let airStarted = false;
+      const t0 = Date.now();
+      while (Date.now() - t0 < 1500) {
+        if (g.fighter1.state === 'attack' && g.fighter1.move === 'airLight') { airStarted = true; break; }
+        await sleep(30);
+      }
+      await waitFor(() => g.fighter1.y <= 0 && g.fighter1.state === 'idle', 3000);
+      return { airStarted, hp0, hpAfter: g.fighter2.health, landed: g.fighter1.y === 0 && g.fighter1.state === 'idle' };
+    })()`);
+    if (!r.airStarted) throw new Error('air light never started');
+    if (r.hpAfter >= r.hp0) throw new Error('air light dealt no damage: ' + JSON.stringify(r));
+    if (!r.landed) throw new Error('fighter did not land cleanly: ' + JSON.stringify(r));
+    return `air light hit for ${r.hp0 - r.hpAfter} dmg, landed clean`;
   });
   await check('2P: K.O. ends the round, match-end screen + rematch', async () => {
     // The whole K.O. sequence runs in one page eval: CDP evals under
@@ -244,6 +470,32 @@ try {
     });
   }
 
+  // --- v2.1 stretch: the master CPU must throw a turtling foe ---------
+  // The page is still in the 1P master match (CPU = Frost, P2).
+  await check('v2.1 AI: master CPU throws a turtling foe at close range', async () => {
+    const r = await page.eval(`(async () => {
+      const g = window.EF.game, inp = window.EF.input;
+      const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+      g.fighter1.health = 100; g.fighter2.health = 100;
+      // P1 holds block at point-blank range; re-close if pushed away.
+      inp.injectPress('KeyS');
+      let sawThrow = false;
+      const t0 = Date.now();
+      while (Date.now() - t0 < 20000) {
+        if (Math.abs(g.fighter1.x - g.fighter2.x) > 1.05) {
+          g.fighter1.x = -0.5; g.fighter2.x = 0.5; g.fighter1.y = 0; g.fighter2.y = 0;
+        }
+        if (g.phase !== 'fight') break;
+        if (g.fighter2.state === 'attack' && g.fighter2.move === 'throw') { sawThrow = true; break; }
+        await sleep(100);
+      }
+      inp.injectRelease('KeyS');
+      return { sawThrow, phase: g.phase };
+    })()`);
+    if (!r.sawThrow) throw new Error('master CPU never threw in 20s: ' + JSON.stringify(r));
+    return 'master CPU threw the blocking P1 at close range';
+  });
+
   // --- Arcade ladder: win round 1 match, advance to Gale -----------------
   await page.eval(`(() => { const g = window.EF.game; g.phase = 'menu'; window.EF.hud.showMatchEnd(g.hud, false); window.EF.hud.showMenu(g.hud, true); })()`);
   await sleep(400);
@@ -260,12 +512,23 @@ try {
         }, 100);
       });
       for (let r = 0; r < 2; r++) {
-        g.fighter2.health = 5; g.fighter1.x = -0.6; g.fighter2.x = 0.6;
-        g.fighter1.y = 0; g.fighter2.y = 0;
-        inp.injectPress('KeyG');
-        await new Promise(rr => setTimeout(rr, 150));
-        inp.injectRelease('KeyG');
-        await waitPh(() => g.phase === 'roundEnd', 10000);
+        // The rookie CPU at 5 HP is in its low-health branch (backs off
+        // and blocks more) and can also interrupt the heavy during its
+        // 13f startup — a single heavy is not a reliable KO. Retry it:
+        // re-drop the CPU's health and press heavy again until the
+        // round ends (the ladder advance is what this check verifies).
+        let ko = false;
+        for (let attempt = 0; attempt < 4 && !ko; attempt++) {
+          g.fighter2.health = 5; g.fighter1.x = -0.6; g.fighter2.x = 0.6;
+          g.fighter1.y = 0; g.fighter2.y = 0;
+          g.fighter1.health = 100;
+          inp.injectPress('KeyG');
+          await new Promise(rr => setTimeout(rr, 150));
+          inp.injectRelease('KeyG');
+          const ph = await waitPh(() => g.phase === 'roundEnd', 2500);
+          ko = (ph === 'roundEnd');
+        }
+        if (!ko) return { phase: g.phase, f2: g.fighter2.def.id, round: g.round, koRound: r, note: 'heavy never KOed after 4 attempts' };
         await waitPh(() => g.phase === 'fight' || g.phase === 'matchEnd', 15000);
         if (g.phase === 'matchEnd') break;
       }
@@ -288,14 +551,33 @@ try {
     const t1 = await page.eval(snap());
     if (t1.timer !== t0.timer) throw new Error(`timer moved ${t0.timer} -> ${t1.timer}`);
     await closeUp(); await press('KeyF'); await sleep(800);
-    const fd = await page.eval(`document.getElementById('frame-data').textContent`);
+    const fd = await waitFd(/startup/);
     if (!/startup/.test(fd)) throw new Error('no frame data: ' + fd);
     await page.eval(`window.EF.game.fighter2.health = 1`);
     await closeUp(); await press('KeyG'); await sleep(1500);
     const s = await page.eval(snap());
     if (s.phase !== 'fight') throw new Error('training ended the round: ' + s.phase);
     if (s.f2hp <= 0) throw new Error('dummy stayed dead: f2hp=' + s.f2hp);
-    return `timer=${t1.timer} frame-data="${fd.slice(0, 60)}" dummy refilled to ${s.f2hp}`;
+    // v2.1 stretch: frame data for the throw and the jumping light.
+    await closeUp(); await press('KeyB'); await sleep(500);
+    const fdThrow = await waitFd(/Grab/);
+    if (!/Grab/.test(fdThrow)) throw new Error('no throw frame data: ' + fdThrow);
+    await page.eval(`(async () => {
+      const g = window.EF.game, inp = window.EF.input;
+      const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+      g.fighter1.x = -0.6; g.fighter2.x = 0.6; g.fighter1.y = 0; g.fighter2.y = 0;
+      inp.injectPress('KeyW');
+      await sleep(120);
+      inp.injectRelease('KeyW');
+      const t0 = Date.now();
+      while (g.fighter1.y <= 0.5 && Date.now() - t0 < 3000) await sleep(20);
+      inp.injectPress('KeyF');
+      await sleep(120);
+      inp.injectRelease('KeyF');
+    })()`);
+    const fdAir = await waitFd(/Air Jab/);
+    if (!/Air Jab/.test(fdAir)) throw new Error('no air-light frame data: ' + fdAir);
+    return `timer=${t1.timer} frame-data="${fd.slice(0, 60)}" dummy refilled to ${s.f2hp} throw="${fdThrow.slice(0, 40)}" air="${fdAir.slice(0, 40)}"`;
   });
 
   // --- ?nopost=1: pipeline off, game still renders ------------------------
@@ -312,7 +594,7 @@ try {
   });
 
   // --- ?shot= pages: all four stage without errors -------------------------
-  for (const shot of ['cover', 'menu', 'special', 'ko']) {
+  for (const shot of ['cover', 'dusk', 'special', 'ko']) {
     page.close();
     page = await newPage(CDP_PORT, `${base}/index.html?shot=${shot}&seed=1`);
     await waitFor(page, `!!window.__EF_READY__`, 30000, '__EF_READY__ ' + shot);

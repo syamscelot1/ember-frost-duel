@@ -33,7 +33,11 @@
     moves: {
       light:   { name: 'Ember Jab',   damage: 6,  reach: 1.15, startup: 5,  active: 4,  recovery: 9,  hitstun: 14, blockstun: 8,  pushback: 0.25, chip: 1 },
       heavy:   { name: 'Cinder Slam', damage: 13, reach: 1.8,  startup: 13, active: 5,  recovery: 24, hitstun: 22, blockstun: 14, pushback: 0.6,  chip: 2 },
-      special: { name: 'Inferno Bolt', damage: 15, reach: 99, startup: 16, active: 2,  recovery: 30, hitstun: 26, blockstun: 16, pushback: 0.7, chip: 3, cooldownFrames: 150 }
+      special: { name: 'Inferno Bolt', damage: 15, reach: 99, startup: 16, active: 2,  recovery: 30, hitstun: 26, blockstun: 16, pushback: 0.7, chip: 3, cooldownFrames: 150 },
+      // v2.1 stretch — throw: point-blank, unblockable, small knockdown pop.
+      throw:   { name: 'Ember Grab',  damage: 9,  reach: 0.85, startup: 10, active: 2,  recovery: 22, hitstun: 26, blockstun: 0,  pushback: 0.9, chip: 0 },
+      // v2.1 stretch — jumping light: light pressed while airborne.
+      airLight:{ name: 'Ember Air Jab', damage: 5, reach: 1.2,  startup: 5,  active: 4,  recovery: 8,  hitstun: 12, blockstun: 6,  pushback: 0.2, chip: 1 }
     },
 
     // Graphics default (Syams: VERY HIGH, glow ON), with an automatic
@@ -45,6 +49,10 @@
     hitstopLightMs: 70,
     hitstopHeavyMs: 120,
     hitstopSpecialMs: 160,
+    // Input buffering (v2.1): an attack pressed this many frames before
+    // the fighter can act is held and fires on the first actionable
+    // frame, so inputs land when the player means them.
+    inputBufferFrames: 10,
     koSlowmoScale: 0.22,
     koSlowmoMs: 1400,
     roundEndPauseMs: 2100,
@@ -72,7 +80,9 @@
         moves: {
           light:   { name: 'Frost Jab',   damage: 5,  reach: 1.3,  startup: 6,  active: 4,  recovery: 10, hitstun: 13, blockstun: 8,  pushback: 0.22, chip: 1 },
           heavy:   { name: 'Glacier Cut', damage: 12, reach: 1.95, startup: 15, active: 5,  recovery: 26, hitstun: 22, blockstun: 14, pushback: 0.6,  chip: 2 },
-          special: { name: 'Frost Bolt',  damage: 14, reach: 99,   startup: 18, active: 2,  recovery: 32, hitstun: 26, blockstun: 16, pushback: 0.7,  chip: 3, cooldownFrames: 160 }
+          special: { name: 'Frost Bolt',  damage: 14, reach: 99,   startup: 18, active: 2,  recovery: 32, hitstun: 26, blockstun: 16, pushback: 0.7,  chip: 3, cooldownFrames: 160 },
+          throw:   { name: 'Frost Grab',  damage: 8,  reach: 0.85, startup: 8,  active: 2,  recovery: 20, hitstun: 24, blockstun: 0,  pushback: 0.8, chip: 0 },
+          airLight:{ name: 'Frost Air Jab', damage: 5, reach: 1.25, startup: 5, active: 4, recovery: 8, hitstun: 12, blockstun: 6, pushback: 0.2, chip: 1 }
         }
       },
       gale: {
@@ -85,7 +95,9 @@
         moves: {
           light:   { name: 'Gale Jab',      damage: 5,  reach: 1.0,  startup: 4,  active: 3,  recovery: 7,  hitstun: 12, blockstun: 7,  pushback: 0.2,  chip: 1 },
           heavy:   { name: 'Talon Dive',    damage: 11, reach: 2.05, startup: 11, active: 5,  recovery: 20, hitstun: 20, blockstun: 12, pushback: 0.55, chip: 2 },
-          special: { name: 'Cyclone Burst', damage: 13, reach: 99,   startup: 14, active: 2,  recovery: 26, hitstun: 24, blockstun: 14, pushback: 0.6,  chip: 3, cooldownFrames: 130 }
+          special: { name: 'Cyclone Burst', damage: 13, reach: 99,   startup: 14, active: 2,  recovery: 26, hitstun: 24, blockstun: 14, pushback: 0.6,  chip: 3, cooldownFrames: 130 },
+          throw:   { name: 'Gale Grab',     damage: 7,  reach: 0.8,  startup: 6,  active: 2,  recovery: 16, hitstun: 22, blockstun: 0,  pushback: 0.7, chip: 0 },
+          airLight:{ name: 'Gale Air Jab',  damage: 4,  reach: 1.1,  startup: 4,  active: 4,  recovery: 7,  hitstun: 12, blockstun: 6,  pushback: 0.2, chip: 1 }
         }
       }
     },
@@ -93,9 +105,9 @@
     // CPU AI difficulty: reaction frames, aggression, block and special
     // tendencies, and a speed multiplier (ai.js reads these).
     ai: {
-      rookie:  { label: 'ROOKIE',  reaction: 24, aggression: 0.35, blockChance: 0.25, specialChance: 0.2,  speedMul: 0.8 },
-      fighter: { label: 'FIGHTER', reaction: 14, aggression: 0.55, blockChance: 0.45, specialChance: 0.45, speedMul: 1.0 },
-      master:  { label: 'MASTER',  reaction: 8,  aggression: 0.75, blockChance: 0.65, specialChance: 0.7,  speedMul: 1.15 }
+      rookie:  { label: 'ROOKIE',  reaction: 24, aggression: 0.35, blockChance: 0.25, specialChance: 0.2,  speedMul: 0.8,  throwChance: 0.15, jumpInChance: 0.03 },
+      fighter: { label: 'FIGHTER', reaction: 14, aggression: 0.55, blockChance: 0.45, specialChance: 0.45, speedMul: 1.0,  throwChance: 0.3,  jumpInChance: 0.06 },
+      master:  { label: 'MASTER',  reaction: 8,  aggression: 0.75, blockChance: 0.65, specialChance: 0.7,  speedMul: 1.15, throwChance: 0.5,  jumpInChance: 0.12 }
     },
 
     // Combo rules (combo.js): scaling per consecutive hit, launch on a

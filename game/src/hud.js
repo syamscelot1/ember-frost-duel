@@ -81,7 +81,14 @@
 
   function hideBanner(h) { h.banner.parentElement.classList.remove('show'); }
 
-  function showMenu(h, show) { h.menu.style.display = show ? 'flex' : 'none'; }
+  function showMenu(h, show) {
+    h.menu.style.display = show ? 'flex' : 'none';
+    // v2.1: the fight HUD (names / health / timer / meters) sits behind
+    // the semi-transparent menu overlay — hide it while the menu is up,
+    // or the title collides with the health bars at 720p.
+    var topbar = document.getElementById('topbar');
+    if (topbar) topbar.style.display = show ? 'none' : 'flex';
+  }
 
   function showMatchEnd(h, show, winnerName, scoreText) {
     h.matchEnd.style.display = show ? 'flex' : 'none';

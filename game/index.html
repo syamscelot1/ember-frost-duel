@@ -49,11 +49,11 @@
   #hint { position: absolute; bottom: 12px; left: 0; right: 0; text-align: center; color: rgba(255,255,255,.85); font-size: 14px; font-weight: 600; text-shadow: 0 1px 4px #000; }
   #frame-data { position: absolute; bottom: 38px; left: 0; right: 0; text-align: center; color: #ffe27a; font-size: 15px; font-weight: 700; text-shadow: 0 1px 4px #000; display: none; }
   /* ---- overlays: menu (select) + match end + VS ---- */
-  .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 10; pointer-events: auto; background: radial-gradient(ellipse at center, rgba(26,16,51,.25) 0%, rgba(10,6,24,.78) 100%); text-align: center; }
-  .title-ember { font-size: 38px; font-weight: 900; letter-spacing: 2px; color: #ff8a2a; text-shadow: 0 0 30px rgba(255,110,20,.8), 0 4px 0 #7a1e0e, 0 8px 28px #000; line-height: 1; }
+  .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 10; pointer-events: auto; background: radial-gradient(ellipse at center, rgba(26,16,51,.55) 0%, rgba(10,6,24,.88) 100%); text-align: center; }
+  .title-ember { font-size: 32px; font-weight: 900; letter-spacing: 2px; color: #ff8a2a; text-shadow: 0 0 30px rgba(255,110,20,.8), 0 4px 0 #7a1e0e, 0 8px 28px #000; line-height: 1; }
   .title-vs { font-size: 20px; font-weight: 900; color: #fff; margin: 2px 0; text-shadow: 0 2px 8px #000; }
-  .title-frost { font-size: 38px; font-weight: 900; letter-spacing: 2px; color: #7de8ff; text-shadow: 0 0 30px rgba(60,180,255,.8), 0 4px 0 #0e3a5a, 0 8px 28px #000; line-height: 1; }
-  .tagline { color: #ffe9c9; font-size: 15px; font-weight: 600; margin: 6px 0 2px; text-shadow: 0 2px 6px #000; }
+  .title-frost { font-size: 32px; font-weight: 900; letter-spacing: 2px; color: #7de8ff; text-shadow: 0 0 30px rgba(60,180,255,.8), 0 4px 0 #0e3a5a, 0 8px 28px #000; line-height: 1; }
+  .tagline { color: #ffe9c9; font-size: 15px; font-weight: 600; margin: 4px 0 2px; text-shadow: 0 2px 6px #000; }
   .subtitle { color: #cfe9ff; font-size: 13px; margin-bottom: 6px; text-shadow: 0 1px 4px #000; }
   .controls { display: flex; gap: 26px; margin: 6px 0 12px; }
   .ctl { background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.35); border-radius: 10px; padding: 10px 14px; color: #fff; text-align: left; font-size: 13px; line-height: 1.7; min-width: 250px; }
@@ -70,24 +70,24 @@
   #load-error { display: none; position: fixed; inset: 0; z-index: 20; background: #200; color: #fff; padding: 40px; font-size: 18px; }
   #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* ---- select screen rows ---- */
-  .sel-label { color: #ffd23d; font-size: 12px; font-weight: 800; letter-spacing: 2px; margin: 6px 0 3px; text-shadow: 0 1px 4px #000; }
+  .sel-label { color: #ffd23d; font-size: 12px; font-weight: 800; letter-spacing: 2px; margin: 4px 0 2px; text-shadow: 0 1px 4px #000; }
   .sel-row { display: flex; gap: 10px; justify-content: center; }
   .sel-btn { pointer-events: auto; cursor: pointer; background: rgba(0,0,0,.55); color: #fff; border: 2px solid rgba(255,255,255,.35); border-radius: 9px; font-size: 13px; font-weight: 800; letter-spacing: 1px; padding: 6px 14px; }
   .sel-btn:hover { background: rgba(255,255,255,.15); }
   .sel-btn.selected { border-color: #ffd23d; background: rgba(255,150,40,.25); box-shadow: 0 0 14px rgba(255,180,40,.5); }
-  .fighter-card { pointer-events: auto; cursor: pointer; background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.35); border-radius: 10px; padding: 6px 12px; width: 168px; color: #fff; }
+  .fighter-card { pointer-events: auto; cursor: pointer; background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.35); border-radius: 10px; padding: 5px 10px; width: 168px; color: #fff; }
   .fighter-card:hover { background: rgba(255,255,255,.12); }
   .fighter-card.selected { border-color: #ffd23d; background: rgba(255,150,40,.22); box-shadow: 0 0 16px rgba(255,180,40,.55); }
   .fighter-card .fc-emoji { font-size: 22px; }
   .fighter-card .fc-name { font-size: 15px; font-weight: 900; letter-spacing: 1px; margin-top: 1px; }
   .fighter-card .fc-title { font-size: 11px; color: #cfe9ff; margin-top: 1px; }
   .fighter-card .fc-stats { font-size: 11px; color: #ffe27a; margin-top: 2px; font-weight: 700; }
-  .stage-card { pointer-events: auto; cursor: pointer; background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.35); border-radius: 10px; padding: 6px 12px; width: 200px; color: #fff; }
+  .stage-card { pointer-events: auto; cursor: pointer; background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.35); border-radius: 10px; padding: 5px 10px; width: 200px; color: #fff; }
   .stage-card:hover { background: rgba(255,255,255,.12); }
   .stage-card.selected { border-color: #7de8ff; background: rgba(60,180,255,.2); box-shadow: 0 0 16px rgba(60,180,255,.5); }
   .stage-card .fc-name { font-size: 15px; font-weight: 900; letter-spacing: 1px; }
   .stage-card .fc-title { font-size: 11px; color: #cfe9ff; margin-top: 1px; }
-  #records-line { color: #ffe9c9; font-size: 13px; font-weight: 600; margin-top: 6px; text-shadow: 0 1px 4px #000; }
+  #records-line { color: #ffe9c9; font-size: 13px; font-weight: 600; margin-top: 4px; text-shadow: 0 1px 4px #000; }
   /* ---- VS splash ---- */
   #vs-screen { background: radial-gradient(ellipse at center, rgba(26,16,51,.35) 0%, rgba(10,6,24,.85) 100%); }
   #vs-p1, #vs-p2 { font-size: 62px; font-weight: 900; letter-spacing: 2px; text-shadow: 0 0 30px rgba(255,255,255,.35), 0 4px 0 #000, 0 8px 28px #000; line-height: 1; }
@@ -119,7 +119,7 @@
   <div class="combo" id="combo-p2"></div>
   <div id="banner-wrap"><div id="banner"></div><div id="banner-sub"></div></div>
   <div id="frame-data"></div>
-  <div id="hint">P1 — A/D move · W jump · S block · F light · G heavy · H special &nbsp;&nbsp;|&nbsp;&nbsp; P2 — ←/→ move · ↑ jump · ↓ block · J light · K heavy · L special &nbsp;&nbsp;|&nbsp;&nbsp; R rematch</div>
+  <div id="hint">P1 — A/D move · W jump · S block · F light · G heavy · H special · B throw &nbsp;&nbsp;|&nbsp;&nbsp; P2 — ←/→ move · ↑ jump · ↓ block · J light · K heavy · L special · U throw &nbsp;&nbsp;|&nbsp;&nbsp; R rematch</div>
 </div>
 
 <div class="overlay" id="menu">

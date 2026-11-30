@@ -20,6 +20,7 @@
     f.stateFrame = 0;
     f.stateTotal = m.startup + m.active + m.recovery;
     f.hasHit = false;
+    f.airAttack = f.y > 0; // v2.1 stretch: an attack started in the air ends on landing
     f.attackingLimb = move === 'heavy' ? 'armL' : 'armR';
     if (move === 'special') {
       f.meter -= CFG.specialMeterCost;
@@ -32,7 +33,8 @@
     var m = getMove(att, move);
     var dist = Math.abs(att.x - def.x);
     if (move !== 'special' && dist > m.reach + 0.55) return false;
-    var blocking = def.state === 'block' && def.blockstun <= 0;
+    // v2.1 stretch: a throw cannot be blocked.
+    var blocking = move !== 'throw' && def.state === 'block' && def.blockstun <= 0;
     var wasAttacking = def.state === 'attack'; // read before the state below is overwritten
     // Combo: consecutive hits scale damage down (combo.js), and a heavy
     // that counters the foe's attack launches them for a juggle.
@@ -54,6 +56,11 @@
       def.state = 'hit';
       def.stateFrame = 0;
       def.hitstun = m.hitstun;
+      // v2.1 stretch: a throw pops the foe up a little (small knockdown).
+      if (move === 'throw') { def.vy = 3; def.y = Math.max(def.y, 0.05); }
+      // v2.1: getting hit drops any buffered attack.
+      def.bufferMove = null;
+      def.bufferFrames = 0;
       def.x += (def.x < att.x ? -1 : 1) * m.pushback;
       def.meter = Math.min(CFG.maxMeter, def.meter + CFG.meterOnBeingHit);
       att.meter = Math.min(CFG.maxMeter, att.meter + CFG.meterOnHit);
@@ -70,7 +77,18 @@
   // Step one fighter for one frame: input -> movement -> attack timers.
   function stepFighter(f, foe, inp, hooks, timeScale) {
     if (f.cooldown > 0) f.cooldown -= 1;
-    if (f.state === 'ko' || f.state === 'win') { f.stateFrame += 1; return; }
+    if (f.state === 'ko' || f.state === 'win') { f.bufferMove = null; f.bufferFrames = 0; f.stateFrame += 1; return; }
+    // ---- input buffering (v2.1): an attack pressed while the fighter
+    // cannot act (mid-attack, stunned, in blockstun, airborne) is held
+    // for CFG.inputBufferFrames frames and fires on the first frame the
+    // fighter can act again. While actionable the fresh press below is
+    // read directly, so the capture only runs while not actionable.
+    var atkPress = inp.light ? 'light' : inp.heavy ? 'heavy' : inp.throw ? 'throw' : inp.special ? 'special' : null;
+    var actionable = f.state !== 'attack' && f.hitstun <= 0 && f.blockstun <= 0 && f.y <= 0;
+    if (!actionable) {
+      if (atkPress) { f.bufferMove = atkPress; f.bufferFrames = CFG.inputBufferFrames || 10; }
+      else if (f.bufferFrames > 0) { f.bufferFrames -= 1; if (f.bufferFrames <= 0) f.bufferMove = null; }
+    }
     if (f.hitstun > 0) {
       f.hitstun -= 1;
       // Launched / juggled: gravity still applies while stunned in the air.
@@ -92,6 +110,16 @@
     if (f.state === 'attack') {
       f.stateFrame += 1;
       var m = getMove(f, f.move);
+      // v2.1 stretch: gravity still pulls an airborne attacker down;
+      // landing ends the air attack.
+      if (f.y > 0 || f.vy !== 0) {
+        f.vy += CFG.gravity * FRAME;
+        f.y += f.vy * FRAME;
+        if (f.y <= 0) {
+          f.y = 0; f.vy = 0;
+          if (f.airAttack) { f.state = 'idle'; f.stateFrame = 0; f.move = null; f.airAttack = false; return; }
+        }
+      }
       var inActive = f.stateFrame > m.startup && f.stateFrame <= m.startup + m.active;
       if (inActive && !f.hasHit && f.move !== 'special') {
         if (resolveHit(f, foe, f.move, hooks)) f.hasHit = true;
@@ -100,31 +128,59 @@
         hooks.onSpecialCast(f, foe);
         f.hasHit = true;
       }
-      if (f.stateFrame >= f.stateTotal) { f.state = 'idle'; f.stateFrame = 0; f.move = null; }
+      if (f.stateFrame >= f.stateTotal) { f.state = 'idle'; f.stateFrame = 0; f.move = null; f.airAttack = false; }
       return;
     }
     // Idle / walk / jump / block: read fresh input.
     f.facing = foe.x >= f.x ? 1 : -1;
     var dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+    // Buffered attack (v2.1): a fresh press this frame wins over an older
+    // buffered one. A special that cannot fire (no meter or cooling down)
+    // is dropped instead of lingering.
+    var move = null;
+    if (inp.light) move = 'light';
+    else if (inp.heavy) move = 'heavy';
+    else if (inp.throw) move = 'throw';
+    else if (inp.special) move = 'special';
+    else move = f.bufferMove;
+    if (move === 'special' && (f.meter < CFG.specialMeterCost || f.cooldown > 0)) {
+      f.bufferMove = null; f.bufferFrames = 0; move = null;
+    }
     if (f.y > 0) {
+      // Air attack (v2.1 stretch): light in the air starts the jumping
+      // light attack. Other buffered attacks wait for the landing.
+      // NOTE: startAttack sets state='attack' — the lines below must not
+      // overwrite it back to 'jump', or the attack would never run.
+      if (move === 'light') {
+        startAttack(f, 'airLight');
+        hooks.onSwing(f, 'airLight');
+        f.bufferMove = null; f.bufferFrames = 0;
+      }
       // Airborne: gravity, keep horizontal drift.
       f.vy += CFG.gravity * FRAME;
       f.y += f.vy * FRAME;
       f.x += dir * CFG.walkSpeed * 0.7 * f.def.walkSpeedMul * FRAME;
-      if (f.y <= 0) { f.y = 0; f.vy = 0; f.state = 'idle'; f.stateFrame = 0; }
-      else f.state = 'jump';
+      if (f.y <= 0) { f.y = 0; f.vy = 0; if (f.state !== 'attack') { f.state = 'idle'; f.stateFrame = 0; } }
+      else if (f.state !== 'attack') f.state = 'jump';
     } else if (inp.block) {
       f.state = 'block';
       f.stateFrame += 1;
-    } else if (inp.light) {
+    } else if (move === 'light') {
       startAttack(f, 'light');
       hooks.onSwing(f, 'light');
-    } else if (inp.heavy) {
+      f.bufferMove = null; f.bufferFrames = 0;
+    } else if (move === 'heavy') {
       startAttack(f, 'heavy');
       hooks.onSwing(f, 'heavy');
-    } else if (inp.special && f.meter >= CFG.specialMeterCost && f.cooldown <= 0) {
+      f.bufferMove = null; f.bufferFrames = 0;
+    } else if (move === 'throw') {
+      startAttack(f, 'throw');
+      hooks.onSwing(f, 'throw');
+      f.bufferMove = null; f.bufferFrames = 0;
+    } else if (move === 'special') {
       startAttack(f, 'special');
       hooks.onSwing(f, 'special');
+      f.bufferMove = null; f.bufferFrames = 0;
     } else if (inp.jump) {
       f.vy = CFG.jumpSpeed;
       f.y += 0.05;
@@ -181,6 +237,9 @@
           target.state = 'hit';
           target.stateFrame = 0;
           target.hitstun = m.hitstun;
+          // v2.1: getting hit drops any buffered attack.
+          target.bufferMove = null;
+          target.bufferFrames = 0;
           hooks.onHit(this.owner, target, 'special', dmg);
         }
       }

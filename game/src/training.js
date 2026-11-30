@@ -24,7 +24,7 @@
       // The dummy's input for this frame (same shape as input.poll()).
       dummyInput: function (frame) {
         var mode = DUMMY_MODES[modeIndex];
-        var inp = { left: false, right: false, jump: false, block: false, light: false, heavy: false, special: false };
+        var inp = { left: false, right: false, jump: false, block: false, light: false, heavy: false, special: false, throw: false };
         if (mode === 'block') inp.block = true;
         else if (mode === 'jump') {
           if (frame - jumpAt > 90) { jumpAt = frame; inp.jump = true; }

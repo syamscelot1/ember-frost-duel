@@ -15,7 +15,7 @@ const chrome = await launchChrome(CDP_PORT, 1280, 720, `${base}/index.html`);
 
 const shots = [
   { name: '1-cover.jpg', url: `${base}/index.html?shot=cover&seed=1` },
-  { name: '2-menu.jpg', url: `${base}/index.html?shot=menu&seed=1` },
+  { name: '2-dusk.jpg', url: `${base}/index.html?shot=dusk&seed=1` },
   { name: '3-special.jpg', url: `${base}/index.html?shot=special&seed=1` },
   { name: '4-ko.jpg', url: `${base}/index.html?shot=ko&seed=1` },
 ].filter((s) => onlyNames.size === 0 || onlyNames.has(s.name));

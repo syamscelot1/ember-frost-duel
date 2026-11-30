@@ -11,8 +11,8 @@
   var pressed = {};    // code -> true until the next frame consumes it
   var anyKeyListeners = [];
 
-  var P1 = { left: 'KeyA', right: 'KeyD', jump: 'KeyW', block: 'KeyS', light: 'KeyF', heavy: 'KeyG', special: 'KeyH' };
-  var P2 = { left: 'ArrowLeft', right: 'ArrowRight', jump: 'ArrowUp', block: 'ArrowDown', light: 'KeyJ', heavy: 'KeyK', special: 'KeyL' };
+  var P1 = { left: 'KeyA', right: 'KeyD', jump: 'KeyW', block: 'KeyS', light: 'KeyF', heavy: 'KeyG', special: 'KeyH', throw: 'KeyB' };
+  var P2 = { left: 'ArrowLeft', right: 'ArrowRight', jump: 'ArrowUp', block: 'ArrowDown', light: 'KeyJ', heavy: 'KeyK', special: 'KeyL', throw: 'KeyU' };
 
   function onKeyDown(e) {
     if (e.repeat) return;
@@ -32,7 +32,8 @@
       block: !!held[map.block],
       light: !!pressed[map.light],
       heavy: !!pressed[map.heavy],
-      special: !!pressed[map.special]
+      special: !!pressed[map.special],
+      throw: !!pressed[map.throw]
     };
   }
 

@@ -197,3 +197,185 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts   # cek dossier
 | `game/src/shots.js` | staging `?shot=` deterministik |
 | `game/effects/*.js` | modul efek reusable (post/rain/godrays/wet/shards/ragdoll) |
 | `main.ts` | hand-in program (copy game/ + screenshots/, tulis dossier.json) |
+
+---
+
+# v2.1 patch — menu overlap fix + input buffering + 4 fight screenshots
+
+Small, focused patch on top of v2 (same name, title, repo). Only the
+three fixes below; no new fighter, stage or mode.
+
+## Fix 1 — menu title no longer overlaps the HP bars
+
+Root cause: the fight HUD (`#topbar`: names / health / timer / meters)
+stayed visible behind the semi-transparent menu overlay, and the menu
+content was taller than 720 px, so the title landed on the health bars.
+
+- `game/src/hud.js` — `showMenu(show)` now also hides `#topbar` while
+  the menu is up (restores `display:flex` when the menu closes).
+- `game/index.html` — `.overlay` background made more opaque
+  (centre .25 → .55, edges .78 → .88) so nothing bleeds through; menu
+  title 38 px → 32 px and tighter margins/padding so the whole menu fits
+  720 px (measured: `menu.scrollHeight` = 720 = `innerHeight`, no
+  overflow; title top = 50 px, `overlap: false`, 0 console errors).
+- Verified visually (`/tmp/v21-menu-fixed.jpg`): clean title, no health
+  bars behind it, all rows readable.
+
+## Fix 2 — input buffering (10 frames)
+
+- `game/src/config.js` — `inputBufferFrames: 10`.
+- `game/src/fighters.js` — fighter objects gain `bufferMove` /
+  `bufferFrames` (initialised `null` / `0`).
+- `game/src/combat.js` — `stepFighter` stores an attack pressed while
+  the fighter cannot act (mid-attack, hitstun, blockstun, airborne) and
+  fires it on the first actionable frame; a fresh press wins over a
+  buffered one; a special that cannot fire (no meter / cooling down) is
+  dropped. Getting hit (`resolveHit` + projectile `hit`) clears the
+  buffer; KO/win clears it too. `main.js` `resetPositions` also clears
+  it. CPU and training-dummy inputs run through the same `stepFighter`,
+  so the buffer applies to them automatically.
+
+## Fix 3 — all 4 screenshots are fights that show systems at once
+
+The v2 set wasted one slot on the select screen. v2.1 (`shots.json`,
+`tools/shots.mjs`, `game/src/shots.js`):
+
+1. `1-cover.jpg` — Storm Ridge, Gale heavy on Ember, live "3 HITS!",
+   timer 41, meters + SPECIAL READY tag, round pips 1–1.
+2. `2-dusk.jpg` — Dusk Arena (the 2nd stage), Frost's jumping light
+   (air attack) on Gale, live "2 HITS!", timer 47, meters + READY tags
+   both sides, pips 1–0. (Re-staged for the v2.1 stretch: was a heavy.)
+3. `3-special.jpg` — Cyclone Burst mid-flight, Ember blocking, Gale's
+   meter at 50 (just spent from 100, cooldown running, READY tag off),
+   "CYCLONE BURST!" banner, timer 33, pips 1–0.
+4. `4-ko.jpg` — K.O. banner, "Ember Fist takes Round 1", Gale down
+   (ragdoll-fake) with shards + crack decal, timer 24, pips 1–0.
+All 1280×720 JPEG, 110–124 KiB each (max 256 KiB), viewed and confirmed.
+
+## Tests (headless Chrome, `tools/playtest.mjs`)
+
+**25/25 PASS** — the 18 v2 checks, 3 buffer checks, and 4 stretch checks:
+
+- Buffer 1: light pressed at heavy stateFrame 28 fires as soon as the
+  heavy's recovery ends.
+- Buffer 2: special pressed during blockstun does NOT fire while
+  blocking, DOES fire after blockstun ends (meter 100 → 50).
+- Buffer 3: light buffered during heavy recovery is cleared by an
+  incoming hit — no attack after the fighter recovers.
+- Throw (close): unblockable through a held block, real damage
+  (100 → 94), knockdown pop seen.
+- Throw (whiff): at 3.0 range the throw misses, no damage.
+- Air attack: light pressed while airborne starts the jumping light,
+  hits for 3 damage, lands cleanly.
+- AI throw: master CPU throws a turtling (blocking) P1 at close range.
+
+## Gate numbers (verified, final)
+
+- `main.ts` run twice → byte-identical (`diff -r` clean).
+- `game/`: 778,333 bytes, 31 entries (max 48 MiB / 993).
+- `index.html`: 17,361 bytes (max 1 MiB).
+- Screenshots: 110,008–123,634 bytes each (max 256 KiB).
+- `dossier.json`: 782,345 bytes (max 1.5 MiB).
+- No `http` references in `index.html`.
+
+## Stretch — two new moves per fighter (3 → 5 moves)
+
+Added after the three core fixes were done and tested, per Syams's
+"Ok gas" (2026-11-30 ~15:20). Both moves made it in, cleanly tested.
+If either had failed, only that move would have been dropped.
+
+### Throw (unblockable, close range, small knockdown)
+
+- Keys: P1 `KeyB`, P2 `KeyU` (`game/src/input.js` maps them;
+  `readPlayer` exposes `throw`). Hint line in `game/index.html`
+  updated ("· B throw" / "· U throw").
+- Move tables in `game/src/config.js` (per-fighter, same shape as
+  light/heavy/special): Ember "Ember Grab" dmg 9, reach 0.85,
+  startup 10, active 2, recovery 22, hitstun 26, pushback 0.9;
+  Frost "Frost Grab" dmg 8, startup 8, recovery 20, hitstun 24,
+  pushback 0.8; Gale "Gale Grab" dmg 7, startup 6, recovery 16,
+  hitstun 22, pushback 0.7. Chip 0, blockstun 0 (unblockable).
+- `game/src/combat.js`: the throw bypasses the `blocking` check in
+  `resolveHit` (unblockable), lands with a small knockdown pop
+  (`def.vy = 3`, `def.y = 0.05`), and whiffs beyond reach + 0.55
+  (the range check in `resolveHit`). Buffered like the other
+  attacks (capture order light → heavy → throw → special).
+- Poses in `game/src/fighters.js` `animateFighter` (two-handed grab).
+- `game/src/main.js`: `resetPositions` clears `airAttack`;
+  `onSwing` labels the throw `TH` in the training input history.
+
+### Jumping light (air attack)
+
+- Per-fighter tables in `config.js`: Ember "Ember Air Jab" dmg 5,
+  reach 1.2, startup 5, active 4, recovery 8, hitstun 12; Frost
+  "Frost Air Jab" dmg 5, reach 1.25, startup 5; Gale "Gale Air Jab"
+  dmg 4, reach 1.1, startup 4, recovery 7.
+- `game/src/combat.js`: light pressed while airborne starts
+  `airLight` in the airborne path of `stepFighter`; `startAttack`
+  sets `f.airAttack = (f.y > 0)`; the attack branch applies gravity
+  while airborne and landing ends the air attack (state → idle,
+  move cleared). Poses in `animateFighter` (arm out, knees tucked).
+- `onSwing` labels it `JL` in the training input history.
+
+### AI and training
+
+- `game/src/ai.js`: throws when the foe is blocking at dist < 1.1
+  (roll vs `throwChance`); jump-ins at dist > 3.5 (roll vs
+  `jumpInChance`, low priority); air light while jumping
+  (`me.y > 0.3 && me.state === 'jump' && Math.random() < 0.6`).
+  `config.ai`: throwChance rookie 0.15 / fighter 0.3 / master 0.5;
+  jumpInChance 0.03 / 0.06 / 0.12. Throw wired into the plan/edge
+  inputs so it goes through the same `stepFighter` path.
+- `game/src/training.js`: dummy input gains `throw: false`; frame
+  data for throw + airLight comes free via `combat.getMove` +
+  `noteMove` (shown as "Frost Grab …" / "Frost Air Jab …").
+
+### Two bugs found while testing the stretch (both fixed)
+
+1. **Air attack never ran.** The airborne path in `stepFighter`
+   called `startAttack` (state = 'attack') and then unconditionally
+   set `f.state = 'jump'` at the end of the same frame — the state
+   stayed 'jump', the move leaked, stateFrame stuck at 0. Proved
+   with a probe (`/tmp/probe-air.mjs`). Fix: `else if (f.state !==
+   'attack') f.state = 'jump'` plus the same guard on the landing
+   branch. Probe re-run confirmed the attack runs, damage lands,
+   and the move clears on landing.
+2. **Latent double attack (polled input reused across frames).**
+   The polled input object is reused across up to 8 sim frames per
+   tick (the guard loop in `main.js` `stepSimulation`), so one
+   press re-armed the input buffer on every frame of the tick and
+   the buffer could survive past the attack end and fire a second,
+   uncommanded attack. Fix: `noEdges()` helper in `main.js` —
+   guard > 1 frames get edge-cleared inputs (jump/light/heavy/
+   special/throw false; held keys left/right/block pass through).
+   Probe re-run confirmed `buf = null` during the attack, a clean
+   landing, and no second attack.
+
+### Test-harness fixes (no game changes)
+
+The game was correct; three checks were flaky under SwiftShader
+and were made robust in `tools/playtest.mjs`:
+
+- **Buffer check 3** read the buffer once 50 ms after the press —
+  under catch-up the sim can run >10 frames in 50 ms of wall time,
+  so the 10-frame buffer had already expired. Now the press and the
+  P2 light go in together and the buffer is polled every 5 ms
+  until seen (it cannot expire within one tick: max 8 frames < 10).
+- **Arcade** pressed heavy once per round; the rookie CPU at 5 HP
+  is in its low-health branch (backs off, blocks more) and can
+  also interrupt the heavy during its 13f startup, so the KO
+  sometimes never came. Now it retries the heavy up to 4 times
+  per round (re-dropping the CPU's health each time).
+- **Training frame-data reads** read `#frame-data` once after a
+  fixed sleep, but the text is written by the render loop, which
+  lags badly under SwiftShader. Added a `waitFd()` helper that
+  polls the text until it matches (up to 4 s); same for the combo
+  HUD read (`#combo-p1`, polled in-page every 40 ms for 800 ms,
+  inside the 1.25 s combo window).
+
+### Final test result
+
+**25/25 PASS** (`node tools/playtest.mjs`, headless Chrome):
+18 v2 checks + 3 buffer checks + 4 stretch checks (throw close,
+throw whiff, air attack, AI throw). All 4 screenshots re-rendered
+and viewed; `2-dusk.jpg` now showcases the air attack.
